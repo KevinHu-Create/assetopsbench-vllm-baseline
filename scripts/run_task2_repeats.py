@@ -65,6 +65,9 @@ def main():
     config = load_config(args.config)
     if config.get("engine_version") != "v0":
         raise SystemExit("This refresh uses the v0.10.2 shared-protocol candidate")
+    requests, gt = root / "workloads/original/requests.jsonl", root / "workloads/original/gt.json"
+    if not all(p.is_file() for p in (requests, gt, requests.parent / "manifest.json")):
+        raise SystemExit("Prepare the pinned original workload with scripts/prepare_original.sh before launching the GPU service")
     info = capture()
     gpus = list(csv.reader(info["nvidia_gpus"]))
     if len(gpus) != 1 or gpus[0][0].strip() != "Tesla T4" or int(gpus[0][1]) != 15360:
@@ -82,7 +85,6 @@ def main():
     write_json(profile_path, profile)
     write_json(out / "revision.json", {"task2_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, cwd=root).strip(),
                                      "dirty": bool(subprocess.check_output(["git", "status", "--porcelain"], text=True, cwd=root).strip())})
-    requests, gt = root / "workloads/original/requests.jsonl", root / "workloads/original/gt.json"
     for phase in ("timed", "profile"):
         for mode in ("off", "on"):
             cfg = {**config, "cache_mode": mode}
