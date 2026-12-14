@@ -21,6 +21,21 @@ from .http import json_endpoint
 
 
 def command(config: dict, port: int, profile_dir: Path | None) -> list[str]:
+    if config.get("engine_version") == "v0":
+        args = [sys.executable, "-m", "vllm.entrypoints.cli.main", "serve", config["model"],
+                "--revision", config["revision"], "--tokenizer-revision", config["revision"],
+                "--host", "127.0.0.1", "--port", str(port), "--dtype", "half", "--quantization", "awq",
+                "--load-format", config["load_format"], "--tensor-parallel-size", str(config["tensor_parallel_size"]),
+                "--max-model-len", str(config["max_model_len"]), "--max-num-batched-tokens", str(config["max_num_batched_tokens"]),
+                "--max-num-seqs", str(config["max_num_seqs"]), "--gpu-memory-utilization", str(config["gpu_memory_utilization"]),
+                "--swap-space", str(config["swap_space_gb"]), "--cpu-offload-gb", str(config["cpu_offload_gb"]),
+                "--seed", str(config["seed"]), "--disable-frontend-multiprocessing",
+                "--middleware", "task2.cache_control.CacheResetMiddleware",
+                "--enable-prefix-caching" if config["cache_mode"] == "on" else "--no-enable-prefix-caching",
+                "--enable-chunked-prefill" if config["enable_chunked_prefill"] else "--no-enable-chunked-prefill"]
+        if config["enforce_eager"]:
+            args.append("--enforce-eager")
+        return args
     args = [sys.executable, "-m", "vllm.entrypoints.cli.main", "serve", config["model"],
             "--revision", config["revision"], "--tokenizer-revision", config["revision"],
             "--dtype", config["dtype"], "--tensor-parallel-size", str(config["tensor_parallel_size"]),
@@ -76,6 +91,14 @@ def main() -> None:
                 "base_url": f"http://127.0.0.1:{args.port}/v1"}
     write_json(args.out / "manifest.json", manifest)
     env = dict(os.environ, VLLM_NO_USAGE_STATS="1", VLLM_SERVER_DEV_MODE="0")
+    if config.get("engine_version") == "v0":
+        env.update(VLLM_USE_V1="0", VLLM_ATTENTION_BACKEND="XFORMERS", OMP_NUM_THREADS=str(config["omp_num_threads"]),
+                   HF_HUB_DISABLE_XET="1", VLLM_ENGINE_ITERATION_TIMEOUT_S="300", TASK2_ENGINE_VERSION="v0")
+        env.pop("VLLM_TORCH_PROFILER_DIR", None)
+        if args.profile_dir:
+            env["VLLM_TORCH_PROFILER_DIR"] = str(args.profile_dir.resolve())
+    manifest["environment_overrides"] = {k: env[k] for k in ("VLLM_USE_V1", "VLLM_ATTENTION_BACKEND", "OMP_NUM_THREADS", "VLLM_TORCH_PROFILER_DIR") if k in env}
+    write_json(args.out / "manifest.json", manifest)
     with (args.out / "server.log").open("w", encoding="utf-8") as log:
         child = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=env, start_new_session=True)
         manifest["pid"] = child.pid

@@ -36,8 +36,10 @@ def load_config(path: Path) -> dict:
         raise ValueError("Use an explicit float16 or bfloat16 dtype")
     if config.get("quantization") != "awq" or config["dtype"] != "float16":
         raise ValueError("This shared T4 candidate requires AWQ weights with float16 compute")
-    if config.get("attention_backend") != "TRITON_ATTN" or type(config.get("enforce_eager")) is not bool:
+    if config.get("attention_backend") not in {"TRITON_ATTN", "XFORMERS"} or type(config.get("enforce_eager")) is not bool:
         raise ValueError("Pin the attention backend and eager execution mode")
+    if config.get("engine_version") == "v0" and (config["vllm_version"] != "0.10.2" or config["attention_backend"] != "XFORMERS"):
+        raise ValueError("The legacy V0 profile is pinned to vLLM 0.10.2 / XFormers")
     if len(config["revision"]) != 40:
         raise ValueError("Pin the Hugging Face model revision to a commit SHA")
     return config

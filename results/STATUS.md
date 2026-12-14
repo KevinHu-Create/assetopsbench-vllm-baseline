@@ -1,5 +1,7 @@
 # 交付状态
 
+2026-12-14：已合入任务一 `7902d63`，正在按新版重复实验协议复跑任务二并补齐 OFF/ON profiling。以下 2026-11-19 数据是历史候选试跑，不是新版 1,800 请求实验结果。新增协议与环境匹配进度见仓库 README。
+
 截至 2026-11-19：**Colab T4 + Qwen2.5-7B-Instruct-AWQ 的真实候选基线与 CUDA profiling 已完成并归档；三项任务的完整共同配置仍待对齐。**
 
 [完整实测报告、原始日志与 GPU trace](colab-t4-20261119/README.md)；[可复用候选配置](../configs/t4-colab-candidate.json)。

@@ -15,7 +15,7 @@ from .common import write_json
 
 def capture() -> dict:
     packages = {}
-    for name in ("vllm", "torch", "torchaudio", "torchvision", "transformers", "tokenizers", "flashinfer-python"):
+    for name in ("vllm", "torch", "torchaudio", "torchvision", "transformers", "tokenizers", "flashinfer-python", "xformers", "triton"):
         try:
             packages[name] = importlib.metadata.version(name)
         except importlib.metadata.PackageNotFoundError:
@@ -44,9 +44,21 @@ def capture() -> dict:
         inventory = json.loads(freeze.stdout) if freeze.returncode == 0 else []
     except ValueError:
         inventory = []
+    source_hashes = {}
+    if packages["vllm"]:
+        import importlib.util
+        from .common import digest
+        spec = importlib.util.find_spec("vllm")
+        if spec and spec.submodule_search_locations:
+            root = Path(next(iter(spec.submodule_search_locations)))
+            for relative in ("attention/backends/xformers.py", "attention/ops/prefix_prefill.py"):
+                path = root / relative
+                if path.is_file():
+                    source_hashes[relative] = digest(path.read_bytes())
     return {"captured_at": datetime.now(timezone.utc).isoformat(), "platform": platform.platform(),
             "machine": platform.machine(), "python": platform.python_version(), "packages": packages,
             "nvidia_gpus": gpu, "gpu_error": gpu_error, "torch_cuda_runtime": torch_cuda_runtime, "package_inventory": inventory,
+            "vllm_source_sha256": source_hashes,
             "formal_gpu_ready": bool(gpu and packages["vllm"])}
 
 
