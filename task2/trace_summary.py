@@ -24,7 +24,11 @@ def summarize_trace(path: Path) -> dict:
         groups[key]["duration_us"] += event["dur"]
     entries = [{"category": cat, "name": name, **values} for (cat, name), values in groups.items()]
     entries.sort(key=lambda v: v["duration_us"], reverse=True)
+    kernels = [v for v in entries if "kernel" in v["category"].lower()]
     return {"trace_name": path.name, "trace_sha256": digest(path.read_bytes()), "total_trace_events": len(events),
+            "cuda_kernel_events": sum(v["events"] for v in kernels),
+            "cuda_kernel_duration_us_sum": sum(v["duration_us"] for v in kernels),
+            "top_cuda_kernels": kernels[:20],
             "duration_definition": "Sum of X-event durations in microseconds; inclusive and potentially overlapping. Not critical-path wall time.",
             "prefill_decode_attribution": "Not inferred from kernel names. Inspect request IDs, iteration ranges and the original trace in Perfetto.",
             "top_events": entries[:50]}

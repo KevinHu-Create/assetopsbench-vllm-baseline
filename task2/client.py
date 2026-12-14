@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 
 class StreamClient:
-    def __init__(self, base_url: str, timeout: float = 120, api_key: str = ""):
+    def __init__(self, base_url: str, timeout: float = 120, api_key: str = "", *, keep_alive: bool = False):
         u = urlsplit(base_url)
         if u.scheme not in {"http", "https"} or not u.hostname or u.username or u.password or u.query or u.fragment:
             raise ValueError("Use an http(s) base URL without credentials, query or fragment")
@@ -23,6 +23,7 @@ class StreamClient:
         self.port = u.port or (443 if u.scheme == "https" else 80)
         self.path = u.path.rstrip("/") + "/chat/completions"
         self.timeout, self.api_key = timeout, api_key
+        self.keep_alive = keep_alive
         self.local, self.lock, self.connections = threading.local(), threading.Lock(), []
 
     def connection(self):
@@ -117,8 +118,10 @@ class StreamClient:
                     status, detail = "incomplete_stream", "Missing [DONE] or finish_reason"
                 elif ttft is None:
                     status, detail = "empty_response", "No generated text"
-                # Close after the final event rather than blocking on EOF on a persistent connection.
-                # New connections are explicit and consistently included in every request's timing.
+                if self.keep_alive and status == "ok":
+                    # Consume the HTTP chunk terminator before reusing this worker's connection.
+                    # The socket deadline also bounds this drain; a failed drain is a failure.
+                    resp.read()
         except (TimeoutError, socket.timeout):
             status, detail = "api_timeout", "Request deadline exceeded"
         except (ValueError, UnicodeError, TypeError, AttributeError):
@@ -126,7 +129,8 @@ class StreamClient:
         except (OSError, http.client.HTTPException):
             status, detail = "api_error", "HTTP connection failed"
         finally:
-            self.reset()
+            if not self.keep_alive or status != "ok":
+                self.reset()
         latency = (time.perf_counter_ns() - t0) / 1e6
         tpot = None
         if status == "ok" and usage["completion_tokens"] and usage["completion_tokens"] > 1 and last_token is not None:

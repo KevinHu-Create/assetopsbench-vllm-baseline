@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 .DS_Store
 .venv/
+.venv-v0102/
 .env
 .env.*
 !.env.example

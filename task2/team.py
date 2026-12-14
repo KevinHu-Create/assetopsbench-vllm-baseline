@@ -15,6 +15,7 @@ from .common import digest, load_config, read_json, write_json
 INFERENCE_KEYS = ("model", "revision", "vllm_version", "dtype", "tensor_parallel_size", "max_model_len",
                   "gpu_memory_utilization", "max_num_seqs", "seed", "temperature", "max_tokens",
                   "quantization", "attention_backend", "enforce_eager")
+EXTENDED_KEYS = ("engine_version", "max_num_batched_tokens", "enable_chunked_prefill", "swap_space_gb", "cpu_offload_gb", "omp_num_threads", "load_format")
 
 
 def profile_id(profile: dict) -> str:
@@ -46,7 +47,7 @@ def validate(profile: dict, config: dict, environment: dict, *, allow_trial: boo
     for package in ("vllm", "torch"):
         if not software.get(package) or environment.get("packages", {}).get(package) != software[package]:
             raise ValueError(f"Shared {package} version mismatch")
-    for package in ("transformers", "tokenizers", "torchaudio", "torchvision", "flashinfer-python"):
+    for package in ("transformers", "tokenizers", "torchaudio", "torchvision", "flashinfer-python", "xformers", "triton"):
         if package in software and software[package] != environment.get("packages", {}).get(package):
             raise ValueError(f"Shared {package} version mismatch")
     if "python" in software and software["python"] != environment.get("python"):
@@ -58,6 +59,14 @@ def validate(profile: dict, config: dict, environment: dict, *, allow_trial: boo
             raise ValueError(f"Shared inference configuration mismatch: {key}")
     if config["vllm_version"] != software["vllm"]:
         raise ValueError("Profile vLLM software/inference mismatch")
+    if "host" in profile and profile["host"] != environment.get("host"):
+        raise ValueError("Shared host CPU/RAM configuration mismatch")
+    for key in EXTENDED_KEYS:
+        if key in config or key in profile["inference"]:
+            if key not in config or profile["inference"].get(key) != config[key]:
+                raise ValueError(f"Shared inference configuration mismatch: {key}")
+    if software.get("vllm_source_sha256") != environment.get("vllm_source_sha256") and "vllm_source_sha256" in software:
+        raise ValueError("Installed vLLM source/patch hashes differ")
     return profile_id(profile)
 
 
@@ -93,7 +102,7 @@ def main() -> None:
         profile["software"].update(driver_version=rows[0][2].strip(),
             cuda_runtime=info["torch_cuda_runtime"], torch=info["packages"]["torch"])
         profile["software"].update({k: info["packages"].get(k) for k in
-            ("transformers", "tokenizers", "torchaudio", "torchvision", "flashinfer-python")})
+            ("transformers", "tokenizers", "torchaudio", "torchvision", "flashinfer-python", "xformers", "triton")})
         profile["software"]["python"] = info["python"]
         profile.update(status="locked", scope="candidate")
         validate(profile, load_config(args.config), info, allow_trial=True)

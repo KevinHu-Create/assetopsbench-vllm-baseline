@@ -32,7 +32,22 @@ class CacheResetMiddleware:
             # Do not allow aborting running requests or external cache controls.
             status = 400
         else:
-            success = await scope["app"].state.engine_client.reset_prefix_cache(False, False)
+            engine = scope["app"].state.engine_client
+            if os.environ.get("TASK2_ENGINE_VERSION") == "v0":
+                # v0.10.2's public async wrapper discards the reset result. With
+                # frontend multiprocessing disabled we can verify each scheduler
+                # directly, synchronously, without yielding to request admission.
+                schedulers = engine.engine.scheduler
+                if not schedulers or any(s.get_num_unfinished_seq_groups() for s in schedulers):
+                    success = False
+                elif not engine.engine.cache_config.enable_prefix_caching:
+                    success = True  # no reusable prefix cache exists in OFF
+                    result["cache_disabled"] = True
+                else:
+                    results = [s.reset_prefix_cache() for s in schedulers]
+                    success = all(value is True for value in results)
+            else:
+                success = await engine.reset_prefix_cache(False, False)
             result["success"] = bool(success)
         body = json.dumps(result).encode()
         await send({"type": "http.response.start", "status": status,

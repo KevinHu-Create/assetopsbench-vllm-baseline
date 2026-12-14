@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import argparse
 import importlib.metadata
+import importlib.util
+import os
 import platform
 import shutil
 import subprocess
@@ -15,7 +17,7 @@ from .common import write_json
 
 def capture() -> dict:
     packages = {}
-    for name in ("vllm", "torch", "torchaudio", "torchvision", "transformers", "tokenizers", "flashinfer-python"):
+    for name in ("vllm", "torch", "torchaudio", "torchvision", "transformers", "tokenizers", "flashinfer-python", "xformers", "triton"):
         try:
             packages[name] = importlib.metadata.version(name)
         except importlib.metadata.PackageNotFoundError:
@@ -44,9 +46,25 @@ def capture() -> dict:
         inventory = json.loads(freeze.stdout) if freeze.returncode == 0 else []
     except ValueError:
         inventory = []
-    return {"captured_at": datetime.now(timezone.utc).isoformat(), "platform": platform.platform(),
+    source_hashes = {}
+    if packages["vllm"]:
+        from .common import digest
+        spec = importlib.util.find_spec("vllm")
+        if spec and spec.submodule_search_locations:
+            root = Path(next(iter(spec.submodule_search_locations)))
+            for relative in ("attention/backends/xformers.py", "attention/ops/prefix_prefill.py"):
+                path = root / relative
+                if path.is_file():
+                    source_hashes[relative] = digest(path.read_bytes())
+    try:
+        ram_mib = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") // (1024 * 1024)
+    except (ValueError, OSError):
+        ram_mib = None
+    host = {"cpu_logical_count": os.cpu_count(), "ram_mib": ram_mib, "processor": platform.processor()}
+    return {"captured_at": datetime.now(timezone.utc).isoformat(), "platform": platform.platform(), "host": host,
             "machine": platform.machine(), "python": platform.python_version(), "packages": packages,
             "nvidia_gpus": gpu, "gpu_error": gpu_error, "torch_cuda_runtime": torch_cuda_runtime, "package_inventory": inventory,
+            "vllm_source_sha256": source_hashes,
             "formal_gpu_ready": bool(gpu and packages["vllm"])}
 
 

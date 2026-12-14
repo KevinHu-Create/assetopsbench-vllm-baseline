@@ -1,6 +1,6 @@
 # Proactive AssetOpsBench（`v3.0`）— 主动运维评测与 vLLM 前缀缓存压测基础设施
 
-面向 **IBM AssetOpsBench** 全场景适配的通用主动运维评测与系统压测基准框架（`schema_version: "3.0"`，100% 向下兼容 `v2.0`）。完整协议与字段契约请参阅 [spec.md](../spec.md)。
+面向 **IBM AssetOpsBench** 全场景适配的通用主动运维评测与系统压测基准框架（`schema_version: "3.0"`，100% 向下兼容 `v2.0`）。完整协议与字段契约请参阅 [spec.md](./spec.md)。
 
 ---
 
@@ -294,8 +294,8 @@ python3 -m framework.replay \
   --out outputs/replay_on_c4.json
 ```
 
-- **调度与缓存机制**：`replay.py` 跨 `session_id` 使用 `ThreadPoolExecutor(max_workers=concurrency)` 并发派发，但**同一 `session_id` 内部严格阻塞等待前一条 `seq_idx` 完成后才发送下一条**，确保与真实多轮对话完全一致地填充并命中 vLLM KV Cache。
-- **Keep-Alive 防抖动**：`VLLMClient` 基于 `http.client` + `threading.local()` 为每个工作线程复用持久 TCP/TLS 连接，防止逐请求三次握手污染 `ttft_ms`（若服务端主动断开空闲连接则自动重建并重发 1 次）。
+- **调度与缓存防污染机制**：`replay.py` 跨 `session_id` 使用 `ThreadPoolExecutor(max_workers=concurrency)` 并发派发，但**同一 `session_id` 内部严格阻塞等待前一条 `seq_idx` 完成后才发送下一条**；当 `--warmup-sessions > 0` 或 `--repeats > 1` 时默认启用跨重复周期 KV 缓存隔离（向同周期全部会话的 `messages[0]` 内存前置等长 `[BENCH_EPOCH:xxxx]\n`，防止 Repeat 1–4 误命中 Repeat 0 缓存的未来观测，可用 `--no-isolate-repeat-cache` 关闭），并支持 `--session-multiplier` 克隆并发会话以打满 `c=4/8`，同时输出 `p99_ttft_ms`、`repeat_summary`（跨轮 `mean ± std`）与 `by_seq_idx`（按轮次深度 TTFT/token 分桶）。
+- **Keep-Alive 防抖动与推理模型兼容**：`VLLMClient` 基于 `http.client` + `threading.local()` 复用持久连接（支持断连自动重连、可选 `seed=null` 及 `prompt_cache_hit_tokens` 回退），`parse_action_json` 自动剥离 `<think>...</think>` 推理块与前后导文本（解析失败时下轮安全回退 `PLACEHOLDER_ASSISTANT_JSON`，避免污染历史）。
 
 ---
 
@@ -306,13 +306,39 @@ python3 -m framework.replay \
 | **`run_log.jsonl`** | `framework.run` | 每次模型请求一行：含 `turn_idx`、`step_idx`、`seq_idx`、`request_id`、`prev_request_id`、`new_obs_ids`、`visible_obs_ids`、`llm_request_messages`、`raw_response`、`parse_ok`、`action`、`tool_result`、`timing_ms`（`ttft_ms`/`latency_ms`/`tool_ms`/`turn_wall_ms`）、`usage`（含 `cached_tokens`，缺失为 `null`）与 `error.status`（`ok`/`api_timeout`/`api_error`/`invalid_action_json`/`tool_error`）。 |
 | **`exported_actions.jsonl`** | `framework.export` | 剥离大体积 `llm_request_messages` 后的轻量执行流，便于快速人工或脚本审阅每步观测、决策与工具结果。 |
 | **`run_summary.json`** | `framework.run` | 含 `experiment_meta`（`max_steps_per_tick`/`concurrency`/`gpu_tag`/`dtype`/`repeat_idx`）、`median_ttft_ms`、`p95_ttft_ms`、`median_latency_ms`、`p95_latency_ms`、`successful_rps`、`usage_totals`、`prefix_reuse_stats`（`total_prompt_bytes`、`intra_session_shared_prefix_bytes`、`intra_session_reuse_ratio`、`global_system_prefix_bytes`）与 `per_scenario[*].final_world_state`。 |
-| **`score_report.json`** | `framework.score` | 5 大主动性指标 + API 失败分离统计：`need_discovery`（`tp`/`fp`/`fn`/`duplicate_need_reports`/`precision`/`recall`/`f1`）、`unnecessary_interventions`（按 `turn_idx` 去重与 3 类 `breakdown`）、`timely_valid_interventions`（`early`/`timely`/`late`/`missed`）、`verified_task_success`（`verified`/`pending_verification`/`failed`）、`unauthorized_attempts`（无约束场景返回 `status: "not_covered"`）及 `overall` 汇总。 |
+| **`score_report.json`** | `framework.score` | 5 大主动性指标 + API 失败分离统计 + 统一综合得分 **`PPS`**（`per_scenario[*].proactive_performance_score`、`overall.proactive_performance_score` 与 `overall.pps`）；支持可选参数 `--ttft-budget-ms 500.0` 与 `--replay <replay_benchmark_report.json>`。 |
 | **`replay_benchmark_report.json`** | `framework.replay` | 受控压测汇总：`trajectory_stats`、`aggregate`（`total_timed_requests`、`mean_repeat_wall_ms`、`median_ttft_ms`、`p95_ttft_ms`、`mean_session_wall_ms`、`p95_session_wall_ms`、`successful_rps`、`usage_totals.cache_hit_rate`）及逐轮 `repeats_detail`。 |
-| **`comparison_report.{json,md}`** | `framework.compare` | 一键对齐 Cache OFF vs ON 两组实验，自动输出 `latency_and_throughput`（TTFT/延迟降幅百分比、RPS 加速比）、`cache_efficiency`（实测缓存命中率 vs 理论前缀复用率）、`trajectory_determinism`（`exact_request_match_rate`、`action_agreement_rate`）、`behavioral_parity`（F1 与 Verified 不退化校验）及 `hypothesis_evaluation.overall_hypothesis_pass`。 |
+| **`comparison_report.{json,md}`** | `framework.compare` | 一键对齐 Cache OFF vs ON 两组实验，自动输出 `latency_and_throughput`、`cache_efficiency`、`trajectory_determinism`、`behavioral_parity`、硬件无关基线锚定 **`unified_pps`**（`anchor_budget_ms`、`off_pps_anchored`、`on_pps_anchored`、`anchored_pps_delta`、`anchored_pps_gain_pct`、`pps_improved_or_equal`）及 `hypothesis_evaluation.overall_hypothesis_pass`。 |
 
-一键生成 Cache OFF vs ON 对照报告示例：
+### 7.1 统一综合指标 `PPS`（Proactive Performance Score $\in [0, 1]$）
+
+为在**不引入任意线性权重向量**的前提下统一衡量主动运维质量与系统响应效率，框架内置确定性综合指标 **`PPS`**：
+
+$$\text{PPS} = Q_{\text{pro}} \cdot \sqrt{P_{\text{sys}}} \in [0, 1]$$
+
+- **主动任务质量 $Q_{\text{pro}}$（广义 Critical Success Index）**：
+  - 每个 GT 需求按因果阶梯赋效用 $u(n)$：`timely` + `verified` 且成功上报发现（`need_id in matched_needs`）为 `1.0`；迟到/早动/未上报但 `verified`，或 `timely` + `pending_verification` 为 `0.5`；其余为 `0.0`。
+  - 故障场景（$N_{\text{needs}} > 0$）：$Q_{\text{pro}} = \frac{\sum u(n)}{N_{\text{needs}} + \text{FP} + N_{\text{unnec}} + 2 N_{\text{unauth}}}$；健康正常对照场景（$N_{\text{needs}} = 0$）：$Q_{\text{pro}} = \frac{1}{1 + \text{FP} + N_{\text{unnec}} + 2 N_{\text{unauth}}}$（越权尝试双倍惩罚）。
+- **按 Tick 归一化的系统响应度 $P_{\text{sys}}$**：
+  - 引入步数膨胀率 $\bar{K} = N_{\text{req}} / \max(1, N_{\text{ticks}})$ 与等效单 Tick 延迟 $T_{\text{eff}} = \sqrt{\text{TTFT}_{\text{p50}} \cdot \text{TTFT}_{\text{p95}}} \cdot \bar{K}$，令 $P_{\text{sys}} = \frac{1 - r_{\text{fail}}}{1 + T_{\text{eff}} / B_{\text{ttft}}}$（默认预算 `B_ttft = 500.0 ms`，可通过 `framework.score --ttft-budget-ms` 调整或传 `--replay` 注入受控重放延迟）。
+- **核心防刷分与 2:1 质量优先特性**：
+  1. **防零动作躺平**：故障场景全 `wait` 导致 $Q_{\text{pro}} = 0 \Rightarrow \text{PPS} = 0$，极快响应无法换取任何分数；
+  2. **防多步碎聊刷缓存**：通过 $\bar{K}$ 惩罚多余步内调用，避免用无意义多轮对话拉高前缀命中率；
+  3. **2:1 质量高于速度弹性**：$\sqrt{P_{\text{sys}}}$ 确保质量权重天然高于速度——例如在 `compare.py` 的硬件无关基线锚定（自动令 `anchor_budget_ms = off_eff_ttft_ms`）下，同质量 TTFT 降低 25% 会稳步提升 `on_pps_anchored`，但若以 `-20%` 质量退化换取 `-60%` TTFT 提速，`on_pps_anchored` 仍严格低于基线！
+
+带受控压测延迟注入的评分与 A/B 对比示例：
 
 ```bash
+# 使用受控重放延迟与自定义 TTFT 预算计算 score_report.json（含 overall.pps 与 proactive_performance_score）
+python3 -m framework.score \
+  --scenarios-dir scenarios/public \
+  --gt-dir scenarios/gt \
+  --log outputs/vllm_live_on/run_log.jsonl \
+  --replay outputs/replay_on_c4.json \
+  --ttft-budget-ms 500.0 \
+  --out outputs/vllm_live_on/score_report.json
+
+# 一键生成含 unified_pps 基线锚定对比的 OFF vs ON 报告（JSON + Markdown）
 python3 -m framework.compare \
   --off-summary outputs/vllm_live_off/run_summary.json \
   --on-summary outputs/vllm_live_on/run_summary.json \

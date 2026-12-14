@@ -1,0 +1,7 @@
+scenario,cache,concurrency,seq_idx,count,successful,median_ttft_ms,p95_ttft_ms,p99_ttft_ms
+IBM_scenario_1_direct_llm,off,1,0,300,300,792.1915,845.347,852.893
+IBM_scenario_1_direct_llm,on,1,0,300,300,62.980999999999995,72.915,762.419
+IBM_scenario_1_direct_llm,off,4,0,300,300,1039.9450000000002,1051.688,1664.895
+IBM_scenario_1_direct_llm,on,4,0,300,300,140.0775,996.233,1022.797
+IBM_scenario_1_direct_llm,off,8,0,300,300,1972.942,2195.404,2456.131
+IBM_scenario_1_direct_llm,on,8,0,300,300,232.442,981.519,1144.361

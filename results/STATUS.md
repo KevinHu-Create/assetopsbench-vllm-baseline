@@ -1,5 +1,7 @@
 # 交付状态
 
+2026-12-14：**新版重复实验与 OFF/ON profiling 已完成。** [新版报告与完整交付包](task2-original-20261214/README.md)：1,800 个计时请求传输成功、失败 0；另有两个真实 CUDA profile。原版 direct_llm 答案准确率 0，PPS N/A；配置差异随包披露。临时 Colab T4 已释放。以下为 2026-11-19 的历史试跑记录。
+
 截至 2026-11-19：**Colab T4 + Qwen2.5-7B-Instruct-AWQ 的真实候选基线与 CUDA profiling 已完成并归档；三项任务的完整共同配置仍待对齐。**
 
 [完整实测报告、原始日志与 GPU trace](colab-t4-20261119/README.md)；[可复用候选配置](../configs/t4-colab-candidate.json)。
