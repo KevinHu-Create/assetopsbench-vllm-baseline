@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.metadata
+import importlib.util
 import os
 import platform
 import shutil
@@ -47,7 +48,6 @@ def capture() -> dict:
         inventory = []
     source_hashes = {}
     if packages["vllm"]:
-        import importlib.util
         from .common import digest
         spec = importlib.util.find_spec("vllm")
         if spec and spec.submodule_search_locations:
