@@ -13,11 +13,15 @@ from task2.repeat import replay_condition, distribution, stats
 from task2.package import export
 from task2.serve import command
 from task2.environment import capture
+from task2.patch_t4 import patched_source
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class TestRepeatedBaseline(unittest.TestCase):
+    def test_tile_patch_rejects_unrecognized_vendor_source(self):
+        with self.assertRaisesRegex(ValueError,"Unexpected"):
+            patched_source(b"BLOCK_M=128")
     def test_environment_capture_is_available_before_gpu_installation(self):
         with patch("task2.environment.shutil.which",return_value=None), \
              patch("task2.environment.platform.platform",return_value="test-platform"), \
