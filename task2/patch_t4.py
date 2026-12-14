@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import difflib
 import importlib.metadata
 import importlib.util
 from pathlib import Path
@@ -35,7 +36,8 @@ def main():
         raise ValueError("Unexpected local modifications")
     path.write_bytes(updated)
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    diff = "--- vllm-0.10.2/attention/ops/prefix_prefill.py\n+++ t4-tile/attention/ops/prefix_prefill.py\n@@\n-" + OLD.replace("\n", "\n-") + "\n+" + NEW.replace("\n", "\n+") + "\n"
+    diff = "".join(difflib.unified_diff(reverse.decode().splitlines(keepends=True), updated.decode().splitlines(keepends=True),
+                    fromfile="a/vllm/attention/ops/prefix_prefill.py", tofile="b/vllm/attention/ops/prefix_prefill.py"))
     args.out.with_suffix(".diff").write_text(diff)
     write_json(args.out, {"patch_id":"task2-t4-prefix-tile32-v1", "vllm":"0.10.2", "device_capability":[7,5],
                          "file":"attention/ops/prefix_prefill.py", "stock_sha256":STOCK_SHA256,
