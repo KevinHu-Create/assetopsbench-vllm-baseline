@@ -20,6 +20,8 @@ ROOT = Path(__file__).resolve().parents[1]
 class TestRepeatedBaseline(unittest.TestCase):
     def test_environment_capture_is_available_before_gpu_installation(self):
         with patch("task2.environment.shutil.which",return_value=None), \
+             patch("task2.environment.platform.platform",return_value="test-platform"), \
+             patch("task2.environment.platform.processor",return_value="test-cpu"), \
              patch("task2.environment.subprocess.run",return_value=SimpleNamespace(returncode=0,stdout="[]")):
             info=capture()
         self.assertFalse(info["formal_gpu_ready"])
