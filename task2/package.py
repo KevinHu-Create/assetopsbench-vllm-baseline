@@ -95,7 +95,9 @@ def export(root: Path, *, figures: bool = True) -> dict:
     protocol = root / "protocol"
     protocol.mkdir(exist_ok=True)
     write_json(protocol / "revisions.json", {"task1": TASK1_COMMIT, **read_json(root / "revision.json")})
-    for name in ("environment.json", "team_candidate.json"):
+    for name in ("environment.json", "team_candidate.json", "t4-tile-patch.json", "t4-tile-patch.diff", "t4-kernel-validation.json"):
+        if not (root / name).is_file():
+            continue
         shutil.copy2(root / name, protocol / name)
     shutil.copy2(root / "evidence/off_c1/fixed.jsonl", protocol / "fixed.jsonl")
     shutil.copy2(root / "evidence/off_c1/run_config.json", protocol / "measurement.json")
