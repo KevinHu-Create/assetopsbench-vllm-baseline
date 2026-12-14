@@ -1,0 +1,16 @@
+{
+  "complete": true,
+  "timed_requests": 1800,
+  "timed_failures": 0,
+  "conditions": 6,
+  "repeats_per_condition": 5,
+  "team_environment_id": "eef7264bd53f13e3844f3fa4f7550268f000d6d636366687a2789218047cc0a3",
+  "payload_sha256": "f12d78c505dd058c1161332c7c206b7f12ffd591a5104c7b7b4030c00cc573c4",
+  "real_cuda_profiles": [
+    "off",
+    "on"
+  ],
+  "team_config_confirmed": false,
+  "cross_task_comparability": "unconfirmed_pending_scenario_B_patch_and_runtime",
+  "pps": "not_applicable"
+}

@@ -1,0 +1,7 @@
+scenario,cache,concurrency,source,requests,transport_successful,format_failures,task_accuracy,verified_proactive_completion,pps,pps_status
+IBM_scenario_1_direct_llm,off,1,timed_model_answers_not_separate_agent_rollout,300,300,0,0.0,,,not_applicable_no_proactive_ground_truth
+IBM_scenario_1_direct_llm,on,1,timed_model_answers_not_separate_agent_rollout,300,300,0,0.0,,,not_applicable_no_proactive_ground_truth
+IBM_scenario_1_direct_llm,off,4,timed_model_answers_not_separate_agent_rollout,300,300,0,0.0,,,not_applicable_no_proactive_ground_truth
+IBM_scenario_1_direct_llm,on,4,timed_model_answers_not_separate_agent_rollout,300,300,0,0.0,,,not_applicable_no_proactive_ground_truth
+IBM_scenario_1_direct_llm,off,8,timed_model_answers_not_separate_agent_rollout,300,300,0,0.0,,,not_applicable_no_proactive_ground_truth
+IBM_scenario_1_direct_llm,on,8,timed_model_answers_not_separate_agent_rollout,300,300,0,0.0,,,not_applicable_no_proactive_ground_truth
