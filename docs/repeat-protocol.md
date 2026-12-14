@@ -16,6 +16,8 @@
 
 场景二包没有提供其“T4 tile patch”或完整依赖/驱动快照。任务二记录实际版本和 attention 源文件 hash，保留 `scope=candidate`。只有确认实际补丁、关键版本和参数一致后，才能作为全组三项任务的统一环境。Colab 与 GCP 的主机配置也需如实披露；相同 GPU 名称不足以证明完整硬件相同。
 
+任务二实机复现 stock prefix prefill 内核需要 98304 bytes shared memory、超过 T4 的 65536 bytes 上限的问题。`task2.patch_t4` 校验官方 0.10.2 源文件 hash，仅在 SM75 把该内核的 M/N tile 改为 32/32；OFF/ON 和 profiling 全部使用同一补丁。打包提供 diff 和前后 hash。正式矩阵前，用 Qwen 的 28 个 query heads / 4 个 KV heads / head dimension 128、非连续物理页及多种 query/prefix 长度，与显式 FP32 因果 attention 作数值校验；校验记录随包交付。该补丁独立实现，不宣称与场景二未公开补丁逐字相同。
+
 ## 原版任务的适配
 
 原题要求返回整数，不能经过任务一主动 Agent 的 action-JSON 解析器。HTTP/SSE 成功、整数格式和答案正确率分开报告；不向模型补入数据库、工单记录或 GT。PPS 需要主动 need/time-window ground truth，原版题不具备，填空值并标注 N/A。
