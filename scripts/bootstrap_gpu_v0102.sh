@@ -11,5 +11,7 @@ if [[ ! -x .venv-v0102/bin/python ]] || ! .venv-v0102/bin/python -m pip --versio
 fi
 .venv-v0102/bin/python -m pip install -r requirements-gpu-v0102.txt --index-url https://pypi.org/simple
 .venv-v0102/bin/python -c 'import torch, xformers, vllm; assert torch.cuda.is_available(); assert vllm.__version__ == "0.10.2"; print(torch.__version__, torch.version.cuda, torch.cuda.get_device_name(0)); print(torch.ones(1, device="cuda") + 1)'
+.venv-v0102/bin/python -m task2.patch_t4
+.venv-v0102/bin/python -m task2.validate_t4_kernel
 TASK2_PYTHON=.venv-v0102/bin/python bash scripts/prepare_original.sh
 .venv-v0102/bin/python -m task2.environment --require-gpu --out outputs/environment-v0102.json

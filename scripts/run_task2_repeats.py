@@ -81,6 +81,18 @@ def main():
     validate(profile, config, info, allow_trial=True)
     out.mkdir(parents=True, exist_ok=True)
     write_json(out / "environment.json", info)
+    patch_evidence = root / "outputs/t4-tile-patch.json"
+    if not patch_evidence.is_file():
+        raise SystemExit("Apply and record task2.patch_t4 before the repeated experiment")
+    if read_json(patch_evidence)["patched_sha256"] != info["vllm_source_sha256"].get("attention/ops/prefix_prefill.py"):
+        raise SystemExit("Installed attention source does not match the recorded T4 tile patch")
+    import shutil
+    shutil.copy2(patch_evidence, out / "t4-tile-patch.json")
+    shutil.copy2(patch_evidence.with_suffix(".diff"), out / "t4-tile-patch.diff")
+    validation = read_json(root / "outputs/t4-kernel-validation.json")
+    if validation.get("passed") is not True or validation.get("patch_sha256") != read_json(patch_evidence)["patched_sha256"]:
+        raise SystemExit("A successful matching GPU attention-kernel validation is required")
+    write_json(out / "t4-kernel-validation.json", validation)
     profile_path = out / "team_candidate.json"
     write_json(profile_path, profile)
     write_json(out / "revision.json", {"task2_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, cwd=root).strip(),
