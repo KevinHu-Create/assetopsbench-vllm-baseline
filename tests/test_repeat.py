@@ -10,6 +10,7 @@ from task2.cache_control import CacheResetMiddleware
 from task2.common import digest, load_config, write_json
 from task2.fixture import fixture_server
 from task2.repeat import replay_condition, distribution, stats
+from task2.package import export
 from task2.serve import command
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -57,6 +58,55 @@ class TestRepeatedBaseline(unittest.TestCase):
                "timing_ms":{"ttft_ms":1,"latency_ms":2,"tpot_ms":None}}
         result = stats([row],123.456789)
         self.assertEqual(result["successful_rps"],1000/result["wall_ms"])
+
+    def test_bundle_recomputes_raw_evidence_and_keeps_pps_unavailable(self):
+        # Synthetic data stays in a temporary test directory. It is never a
+        # measured experiment or published GPU artifact.
+        import copy
+        import csv
+        from task2.repeat import TASK1_COMMIT
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            payload = {"model":"fixture", "messages":[{"role":"user","content":"test-only"}], "seed":42}
+            signature = digest(json.dumps(payload,sort_keys=True,ensure_ascii=False).encode())
+            row = {"phase":"measured", "seq_idx":0,"error":{"status":"ok"},
+                   "usage":{"prompt_tokens":100,"completion_tokens":1,"cached_tokens":None},
+                   "timing_ms":{"ttft_ms":1,"latency_ms":2,"tpot_ms":None},"task_correct":False,"parse_ok":True,
+                   "llm_request_payload":{**payload,"stream":True,"stream_options":{"include_usage":True}}}
+            for cache in ("off","on"):
+                for concurrency in (1,4,8):
+                    folder=root/"evidence"/f"{cache}_c{concurrency}"
+                    details=[]
+                    for repeat in range(1,6):
+                        data=[{**copy.deepcopy(row),"repeat":repeat,"timing_ms":{**row["timing_ms"],"ttft_ms":repeat}} for _ in range(60)]
+                        dest=folder/f"r{repeat}"
+                        write_json(dest/"cache_reset.json",{"before_timing":True,"success":True})
+                        measured=stats(data,1000)
+                        write_json(dest/"summary.json",measured)
+                        (dest/"run_log.jsonl").write_text("".join(json.dumps(r)+"\n" for r in data))
+                        details.append({"repeat":repeat,**measured})
+                    report={"task1_source_commit":TASK1_COMMIT,"verified_gpu_run":True,"team_environment_id":"test-only",
+                            "payload_sha256":signature,"scenario":"test-only","config":{"cache_mode":cache,"concurrency":concurrency},
+                            "repeats_detail":details,"team_config_confirmed":False}
+                    write_json(folder/"report.json",report)
+                    write_json(folder/"run_config.json",report)
+                    (folder/"fixed.jsonl").write_text("{}\n")
+                write_json(root/"evidence"/f"profile_{cache}"/"profile_control.json",{"stopped":True})
+                write_json(root/"profiling"/cache/"traces/test-only.json",{"traceEvents":[{"ph":"X","cat":"kernel","name":"SYNTHETIC_TEST_FIXTURE","dur":1}]})
+            for name in ("revision.json","environment.json","team_candidate.json"):
+                write_json(root/name,{"synthetic_test_fixture":True})
+            acceptance=export(root,figures=False)
+            self.assertEqual(acceptance["timed_requests"],1800)
+            self.assertFalse(acceptance["team_config_confirmed"])
+            with (root/"summary.csv").open() as f:
+                table=list(csv.DictReader(f))
+            self.assertEqual(table[0]["median_ttft_ms_pooled"],"3.0")
+            self.assertEqual(float(table[0]["median_ttft_ms_mean"]),3)
+            self.assertEqual(table[0]["pps_fixed"],"")
+            target=root/"evidence/off_c1/r1/cache_reset.json"
+            write_json(target,{"before_timing":True,"success":False})
+            with self.assertRaisesRegex(ValueError,"positive"):
+                export(root,figures=False)
 
 
 class TestLegacyReset(unittest.IsolatedAsyncioTestCase):

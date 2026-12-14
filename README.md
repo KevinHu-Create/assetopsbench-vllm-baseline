@@ -6,6 +6,8 @@
 
 新环境先运行 `bash scripts/bootstrap_gpu_v0102.sh`，再运行 `.venv-v0102/bin/python scripts/run_task2_repeats.py`。也可打开 [Colab 复跑 notebook](https://colab.research.google.com/github/KevinHu-Create/assetopsbench-vllm-baseline/blob/codex/refresh-task2-20261214/notebooks/task2_repeats_v0102.ipynb)。场景二所说的“T4 tile patch”及完整依赖尚未取得，因此不能宣称三项任务的完整环境已一致；新输出会保留候选标记和实际源码 hash。
 
+原版适配、缓存重置、统计与 profiling 的完整口径见 [新版重复实验协议](docs/repeat-protocol.md)。下面保留早期试跑流程，供历史结果复现。
+
 **当前状态：Colab T4 + AWQ 的真实候选试跑已完成：并发 1/4/8 各 30 个测量请求，传输失败为 0，并取得真实 CUDA trace。官方无工具 direct_llm 模式的答案正确率为 0；完整 Agent/MCP 任务成功尚未验证。** [实测结果与原始证据](results/colab-t4-20261119/README.md)。 最新交付状态见 [results/STATUS.md](results/STATUS.md)。
 
 ## 任务二做什么
