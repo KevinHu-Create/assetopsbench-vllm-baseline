@@ -78,7 +78,7 @@ class TestRepeatedBaseline(unittest.TestCase):
                     folder=root/"evidence"/f"{cache}_c{concurrency}"
                     details=[]
                     for repeat in range(1,6):
-                        data=[{**copy.deepcopy(row),"repeat":repeat,"timing_ms":{**row["timing_ms"],"ttft_ms":repeat}} for _ in range(60)]
+                        data=[{**copy.deepcopy(row),"repeat":repeat,"timing_ms":{**row["timing_ms"],"ttft_ms":100 if repeat == 5 else repeat}} for _ in range(60)]
                         dest=folder/f"r{repeat}"
                         write_json(dest/"cache_reset.json",{"before_timing":True,"success":True})
                         measured=stats(data,1000)
@@ -101,7 +101,7 @@ class TestRepeatedBaseline(unittest.TestCase):
             with (root/"summary.csv").open() as f:
                 table=list(csv.DictReader(f))
             self.assertEqual(table[0]["median_ttft_ms_pooled"],"3.0")
-            self.assertEqual(float(table[0]["median_ttft_ms_mean"]),3)
+            self.assertEqual(float(table[0]["median_ttft_ms_mean"]),22)
             self.assertEqual(table[0]["pps_fixed"],"")
             target=root/"evidence/off_c1/r1/cache_reset.json"
             write_json(target,{"before_timing":True,"success":False})

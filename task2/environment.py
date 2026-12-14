@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.metadata
+import os
 import platform
 import shutil
 import subprocess
@@ -55,7 +56,12 @@ def capture() -> dict:
                 path = root / relative
                 if path.is_file():
                     source_hashes[relative] = digest(path.read_bytes())
-    return {"captured_at": datetime.now(timezone.utc).isoformat(), "platform": platform.platform(),
+    try:
+        ram_mib = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") // (1024 * 1024)
+    except (ValueError, OSError):
+        ram_mib = None
+    host = {"cpu_logical_count": os.cpu_count(), "ram_mib": ram_mib, "processor": platform.processor()}
+    return {"captured_at": datetime.now(timezone.utc).isoformat(), "platform": platform.platform(), "host": host,
             "machine": platform.machine(), "python": platform.python_version(), "packages": packages,
             "nvidia_gpus": gpu, "gpu_error": gpu_error, "torch_cuda_runtime": torch_cuda_runtime, "package_inventory": inventory,
             "vllm_source_sha256": source_hashes,

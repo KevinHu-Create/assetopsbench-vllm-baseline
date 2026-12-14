@@ -59,6 +59,8 @@ def validate(profile: dict, config: dict, environment: dict, *, allow_trial: boo
             raise ValueError(f"Shared inference configuration mismatch: {key}")
     if config["vllm_version"] != software["vllm"]:
         raise ValueError("Profile vLLM software/inference mismatch")
+    if "host" in profile and profile["host"] != environment.get("host"):
+        raise ValueError("Shared host CPU/RAM configuration mismatch")
     for key in EXTENDED_KEYS:
         if key in config or key in profile["inference"]:
             if key not in config or profile["inference"].get(key) != config[key]:

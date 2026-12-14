@@ -70,7 +70,7 @@ def main():
     if len(gpus) != 1 or gpus[0][0].strip() != "Tesla T4" or int(gpus[0][1]) != 15360:
         raise SystemExit("Expected one Tesla T4 15360 MiB; do not substitute another GPU")
     profile = {"profile_version": 2, "status": "locked", "scope": "candidate", "applies_to_tasks": [2, 3, 4],
-               "gpu": {"name": "Tesla T4", "memory_mib": 15360, "count": 1},
+               "gpu": {"name": "Tesla T4", "memory_mib": 15360, "count": 1}, "host": info["host"],
                "software": {**info["packages"], "python": info["python"], "driver_version": gpus[0][2].strip(),
                             "cuda_runtime": info["torch_cuda_runtime"], "vllm_source_sha256": info["vllm_source_sha256"]},
                "inference": {k: config[k] for k in INFERENCE_KEYS + EXTENDED_KEYS},
